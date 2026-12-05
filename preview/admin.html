@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portfolio Admin</title>
+<style>
+:root{--bg:#02070d;--card:#081522;--line:#1c3f58;--text:#f3fbff;--muted:#9fb6c7;--cyan:#39e0ff;--blue:#7a97ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% 10%,#0d3247,transparent 32%),radial-gradient(circle at 10% 90%,#0a2536,transparent 35%),var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:min(1000px,calc(100% - 30px));margin:auto}
+header{padding:26px 0;border-bottom:1px solid var(--line)}
+header strong{font-size:17px;letter-spacing:.03em}
+header a{color:var(--cyan);text-decoration:none}
+header a:hover{text-decoration:underline}
+main{padding:50px 0}
+.card{background:linear-gradient(180deg,#0a1c2c,#071522);border:1px solid var(--line);border-radius:20px;padding:26px;margin-bottom:18px;box-shadow:0 10px 30px -18px rgba(0,0,0,.6)}
+.card h1{font-size:24px;margin:0 0 10px}
+.card h2{font-size:19px;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+input,textarea{width:100%;background:#03111c;border:1px solid var(--line);border-radius:11px;padding:13px 14px;color:#fff;outline:none;font-size:15px;transition:border-color .15s}
+input:focus,textarea:focus{border-color:var(--cyan)}
+textarea{min-height:110px;resize:vertical}
+.btn{border:1px solid var(--line);background:#0a1c2c;color:#fff;border-radius:11px;padding:12px 18px;cursor:pointer;font-weight:700;font-size:13px;transition:transform .1s,border-color .15s}
+.btn:hover{border-color:var(--cyan)}
+.btn:active{transform:scale(.97)}
+.primary{background:linear-gradient(135deg,var(--cyan),var(--blue));color:#021019;border:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.item{padding:17px;border:1px solid var(--line);border-radius:14px;margin:10px 0;background:#081a28}
+.item strong{display:block;font-size:16px}
+.hint{font-size:13px;color:var(--muted);line-height:1.75}
+.danger{border-color:#733245;color:#ffb5c7}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+
+/* Login gate */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:min(380px,100%);background:linear-gradient(180deg,#0a1c2c,#071522);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:0 20px 50px -20px rgba(0,0,0,.7)}
+.login-card h1{font-size:20px;margin:0 0 4px}
+.login-card p.hint{margin:0 0 20px}
+.login-error{color:#ffb5c7;font-size:13px;margin-top:10px;min-height:16px}
+#adminApp{display:none}
+</style></head><body>
+
+<div id="adminApp" style="display:block">
+<header><div class="wrap"><strong>AHMAD.SEC — PROJECT MANAGER</strong> · <a href="index.html">← Back to portfolio</a> · <a href="#" onclick="logout();return false;">Log out</a></div></header>
+<main class="wrap">
+<div class="card"><h1>Add / Manage Projects</h1><p class="hint">This is a local JSON editor, not an authenticated publishing service. Only authorized GitHub users can publish changes. Add a project, then download the updated <b>projects.json</b> and replace <code>data/projects.json</code> in your GitHub repository. The public site then updates automatically.</p></div>
+<div class="card"><h2>New Project</h2><div class="grid">
+<div><label>Project title</label><input id="title" placeholder="e.g. SOC Monitoring Lab"></div><div><label>Category</label><input id="category" placeholder="e.g. Cybersecurity"></div>
+<div><label>Year</label><input id="year" value="2026"></div><div><label>Image path</label><input id="image" placeholder="projects/my-project.jpg"></div>
+<div><label>GitHub URL</label><input id="github" placeholder="https://github.com/..."></div><div><label>Canva URL</label><input id="canva" placeholder="https://www.canva.com/..."></div>
+<div><label>PDF path/URL</label><input id="pdf" placeholder="projects/report.pdf"></div><div><label>ZIP path/URL</label><input id="download" placeholder="projects/project.zip"></div>
+</div><label>Description</label><textarea id="description" placeholder="Short professional description..."></textarea><label>Tags — separate with commas</label><input id="tags" placeholder="SOC, SIEM, Splunk, Network Security"><div class="row"><button class="btn primary" onclick="addProject()">Save Project</button><button class="btn" onclick="clearForm()">Clear</button></div></div>
+<div class="card"><h2>Current Projects</h2><p id="state" role="status">Loading published projects…</p><div id="list"></div><div class="row"><button class="btn primary" onclick="downloadJSON()">↓ Download updated projects.json</button><button class="btn" onclick="importJSON()">↑ Import projects.json</button><button class="btn danger" onclick="resetProjects()">Reload published projects</button></div><p class="hint">For every new project: upload its files to your repository → add the project here → download <b>projects.json</b> → upload that one JSON file to <b>data/projects.json</b> → commit/push. No website redesign is needed.</p></div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),fields=['title','category','year','description','image','github','canva','pdf','download','tags'];let data=[],editing=-1,ready=false;const key='portfolioV6Draft';
+function status(t){$('state').textContent=t}
+function render(){const root=$('list');root.replaceChildren();data.forEach((p,i)=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=p.title;el.append(title);const row=document.createElement('div');row.className='row';for(const [label,fn] of [['Edit',()=>edit(i)],['Delete',()=>removeProject(i)],['↑',()=>move(i,-1)],['↓',()=>move(i,1)],[p.featured?'Unfeature':'Feature',()=>{p.featured=!p.featured;save()}]]){const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;row.append(b)}el.append(row);root.append(el)})}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{}render();status('Local draft saved. Export and commit to publish.')}
+async function resetProjects(){if(ready&&!confirm('Replace local draft with published projects?'))return;try{const r=await fetch('/data/projects.json',{cache:'no-store'});if(!r.ok)throw Error();const a=await r.json();if(!Array.isArray(a))throw Error();data=a;ready=true;editing=-1;render();status('Published projects loaded.')}catch{status('Unable to load published projects. Import a JSON backup.')}} 
+function edit(i){editing=i;const p=data[i];fields.forEach(k=>$(k).value=k==='tags'?(p[k]||[]).join(', '):p[k]||'');$('title').focus()}
+function clearForm(){editing=-1;fields.forEach(k=>$(k).value=k==='year'?'2026':'')}
+function addProject(){if(!ready)return alert('Load or import projects first.');const p=editing>=0?{...data[editing]}:{id:String(Date.now()),featured:false};fields.forEach(k=>p[k]=$(k).value.trim());p.tags=p.tags.split(',').map(x=>x.trim()).filter(Boolean);if(!p.title)return alert('Enter a title.');if(editing>=0)data[editing]=p;else data.push(p);clearForm();save()}
+function removeProject(i){if(confirm('Delete from draft?')){data.splice(i,1);clearForm();save()}}
+function move(i,d){const j=i+d;if(j<0||j>=data.length)return;[data[i],data[j]]=[data[j],data[i]];clearForm();save()}
+function downloadJSON(){if(!ready)return;const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='projects.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function importJSON(){const input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{const a=JSON.parse(await input.files[0].text());if(!Array.isArray(a)||a.some(p=>!p||typeof p.title!=='string'))throw Error();data=a;ready=true;clearForm();save()}catch{alert('Invalid projects.json')}};input.click()}
+resetProjects().then(()=>{try{const draft=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(draft)&&confirm('Restore your saved local draft instead?')){data=draft;ready=true;render();status('Local draft restored.')}}catch{}});
+</script></body></html>
